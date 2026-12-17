@@ -1,2 +1,7 @@
 .dist/
 build.ps1
+__pycache__/
+.venv/
+*.pak
+*.zip
+.env

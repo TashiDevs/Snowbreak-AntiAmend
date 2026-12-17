@@ -1,6 +1,6 @@
-# Snowbreak-AnitAmend
+# Snowbreak-AntiAmend
 
-[![build](https://img.shields.io/badge/build-passing-brightgreen.svg)](https://github.com/ahalpha/Snowbreak-AnitAmend/releases/latest)
+Windows Steam test branch of [ahalpha/Snowbreak-AnitAmend](https://github.com/ahalpha/Snowbreak-AnitAmend). [Build and test](#build-for-steam-on-windows)
 
 Snowbreak: Containment Zone Anti Amend / Censorship Mod
 
@@ -86,94 +86,31 @@ Used to patch riki-related content.
 - [x] Includes patches for some story CGs, illustrations, and Live2D
 - [!] This patch may encounter issues with future version updates
 
-*Currently, only the above 8 patch types are available here.*
+#### Media — Windows playback and dorm compatibility
+Contains two uncompressed videos, two dorm scripts, the pool video choices and two illustration mapping tables from the preceding client data.
 
-## Build
+## Build for Steam on Windows
 
-1. Install [Unreal Engine](https://www.unrealengine.com/download).  
-   *You can choose the same **4.26** version as the game, or a newer **5.5** version.*  
-   *This project only requires `UnrealPak.exe` during the build process.*
+This test branch targets build **27462064**. It reads a complete local installation, including the four official December packages. An older client backup is unnecessary. The builder writes only to `.dist/` and never installs a mod.
 
-2. Clone this repository.
+Use a short checkout path, Python 3.11 or newer, [repak 0.2.3](https://github.com/trumank/repak/releases/tag/v0.2.3) and about 18 GB of free space. Run these commands from the repository root in PowerShell, adjusting both paths. Enter your local PAK key when prompted. The builder does not store it.
 
-```bash
-git clone https://github.com/ahalpha/Snowbreak-AnitAmend.git
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+.\.venv\Scripts\python.exe build.py --paks "D:\SteamLibrary\steamapps\common\SNOWBREAK\Game\Content\Paks" --repak "C:\Tools\repak.exe"
 ```
 
-3. Use `UnrealPak.exe` to package the assets into `.pak` files. You may refer to the example script below.
+The builder checks the official patch hashes, reads earlier revisions still present in the stock archives and applies the eight upstream modules. It preserves current level tasks, schedules, shaders and version settings. It checks every generated PAK entry and the ZIP before publishing the local output folder. Move an existing output folder aside before rebuilding.
 
-<details>
-<summary>View example script</summary>
+## Local test
 
-#### [!] Before using it, please change `$UnrealPakPath` to the path of your own installed `UnrealPak.exe`.
+1. Close the game and move any existing `Game\Content\Paks\~ix` folder outside the game. Keep your backup.
+2. Copy the complete `~ix` folder from `.dist\AntiAmend-1.0.0-rc1-Steam-27462064` into `Game\Content\Paks`. The ZIP contains the same nine packs.
+3. For the tested Steam layout, keep `localization = 1` in `steamapps\common\localization.txt`. Save the original setting before editing.
+4. Launch through Steam. An older mod manager may replace these files. Check portraits, gallery, dorm interactions, camera and video playback.
 
-#### [!] After running this script, all build outputs will be generated in the `.dist/` directory.
+To undo the test, close the game, move the new `~ix` folder out and restore your previous folder and localization setting. Leave all official PAKs in place.
 
-``` powershell
-$UnrealPakPath = "C:\Program Files\Epic Games\UE_4.26\Engine\Binaries\Win64\UnrealPak.exe"
-
-$ErrorActionPreference = "Stop"
-
-$patchNames = @(
-    "Basic-Universal",
-    "House-Universal",
-    "Login-Universal",
-    "Model-WindowsNoEditor",
-    "Plot-Universal",
-    "Scene-Universal"
-)
-
-$rootDir = $PSScriptRoot
-$distDir = Join-Path $rootDir ".dist"
-$listDir = Join-Path $distDir "_paklists"
-
-New-Item -ItemType Directory -Force -Path $distDir | Out-Null
-New-Item -ItemType Directory -Force -Path $listDir | Out-Null
-
-foreach ($patchName in $patchNames) {
-    Write-Host "Packing patch: $patchName"
-
-    $sourceGameDir = Join-Path $rootDir "$patchName/RawAssets/Game"
-
-    $pakFile = Join-Path $distDir "Patch_Xpand_AntiAmend_${patchName}_100_P.pak"
-    $responseFile = Join-Path $listDir "${patchName}.txt"
-
-    $sourceRootFull = (Resolve-Path $sourceGameDir).Path
-
-    $lines = New-Object System.Collections.Generic.List[string]
-
-    Get-ChildItem -Path $sourceRootFull -Recurse -File | ForEach-Object {
-        $fileFullPath = $_.FullName
-
-        $relativePath = $fileFullPath.Substring($sourceRootFull.Length).TrimStart('\', '/')
-        $relativePath = $relativePath -replace '\\', '/'
-
-        $pakPath = "../../../Game/$relativePath"
-
-        $src = $fileFullPath -replace '\\', '/'
-        $line = "`"$src`" `"$pakPath`""
-
-        $lines.Add($line)
-    }
-
-    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-    [System.IO.File]::WriteAllLines($responseFile, $lines, $utf8NoBom)
-
-    if (Test-Path $pakFile) {
-        Remove-Item $pakFile -Force
-    }
-
-    & $UnrealPakPath $pakFile "-Create=$responseFile" -compress "-compressionformat=Oodle"
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "UnrealPak failed: $patchName"
-    }
-
-    Write-Host "Done: $pakFile"
-    Write-Host ""
-}
-
-Write-Host "All patches finished."
-```
-
-</details>
+The two earlier dorm scripts may also affect other dorm behavior. Garden Mayhem artwork and individual avatar fixes still need visual confirmation. See the [change log](CHANGELOG.md).

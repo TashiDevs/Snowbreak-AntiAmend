@@ -1,6 +1,6 @@
-# Snowbreak-AnitAmend
+# Snowbreak-AntiAmend
 
-[![build](https://img.shields.io/badge/build-passing-brightgreen.svg)](https://github.com/ahalpha/Snowbreak-AnitAmend/releases/latest)
+本分支用于测试 [ahalpha/Snowbreak-AnitAmend](https://github.com/ahalpha/Snowbreak-AnitAmend) 的 Windows Steam 版兼容补丁。
 
 尘白禁区反和谐模组
 
@@ -19,7 +19,7 @@
 
 ---
 
-**简体中文** | [English](/.docs/README.md)
+**简体中文** | [English](../README.md)
 
 ## 信息
 
@@ -86,94 +86,31 @@
 - [x] 包含部分剧情 CG 、插画、 Live2D 修补
 - [!] 该修补易随着版本更新而出现问题
 
-*目前这里仅有以上 8 种修补类型*
+#### Media - Windows 视频与宿舍兼容补丁
+包含两个未压缩视频、两个宿舍脚本，以及更新前的视频选择和立绘映射表。
 
-## 自行构建
+## Windows Steam 版构建
 
-1. 安装任意版本的 [虚幻引擎](https://www.unrealengine.com/download)。  
-   *你可以选择与游戏相同的 **4.26** 版本，也可以选择较新的 **5.5** 版本。*  
-   *本项目构建过程只需要使用其中的 `UnrealPak.exe`。*
-   
-2. 克隆本项目。
+此测试分支适用于 Steam 版本 **27462064**。请保留完整游戏及十二月更新的四个官方 PAK 文件。构建工具会直接读取当前客户端中保留的旧资源，无需旧版备份。输出位于 `.dist/`，不会自动安装。
 
-``` bash
-git clone https://github.com/ahalpha/Snowbreak-AnitAmend.git
+建议使用较短的项目路径，准备 Python 3.11 或更高版本、[repak 0.2.3](https://github.com/trumank/repak/releases/tag/v0.2.3) 及约 18 GB 可用空间。请在仓库根目录打开 PowerShell，替换下方路径并按提示输入本地 PAK 密钥。工具不会保存密钥。
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+.\.venv\Scripts\python.exe build.py --paks "D:\SteamLibrary\steamapps\common\SNOWBREAK\Game\Content\Paks" --repak "C:\Tools\repak.exe"
 ```
 
-3. 使用 `UnrealPak.exe` 打包资产为 `.pak` ，可参考以下示例脚本。
+构建工具会校验官方补丁，应用上游的八个模块，保留当前关卡任务、活动排期、着色器及版本设置，最后校验所有输出资源及压缩包。再次构建前请先移走旧的输出目录。
 
-<details>
-<summary>查看示例脚本</summary>
+## 本地测试
 
-#### [!] 使用前请将 `$UnrealPakPath` 修改为你自己安装的 `UnrealPak.exe` 路径。
+1. 关闭游戏，将已有的 `Game\Content\Paks\~ix` 文件夹移到游戏目录外备份。
+2. 将 `.dist\AntiAmend-1.0.0-rc1-Steam-27462064` 下的整个 `~ix` 文件夹复制到 `Game\Content\Paks`。ZIP 内含相同的九个补丁。
+3. 测试所用的 Steam 版本在 `steamapps\common\localization.txt` 中设置了 `localization = 1`。修改前请备份原设置。
+4. 从 Steam 直接启动游戏。旧版模组管理器可能会替换这些补丁。请检查立绘、图鉴、宿舍互动、相机和视频播放。
 
-#### [!] 运行该脚本后，所有构建产物会输出至 `.dist/` 目录中。
+如需还原，请关闭游戏，移出新的 `~ix`，恢复原文件夹及原设置。请保留全部官方 PAK。
 
-``` powershell
-$UnrealPakPath = "C:\Program Files\Epic Games\UE_4.26\Engine\Binaries\Win64\UnrealPak.exe"
-
-$ErrorActionPreference = "Stop"
-
-$patchNames = @(
-    "Basic-Universal",
-    "House-Universal",
-    "Login-Universal",
-    "Model-WindowsNoEditor",
-    "Plot-Universal",
-    "Scene-Universal"
-)
-
-$rootDir = $PSScriptRoot
-$distDir = Join-Path $rootDir ".dist"
-$listDir = Join-Path $distDir "_paklists"
-
-New-Item -ItemType Directory -Force -Path $distDir | Out-Null
-New-Item -ItemType Directory -Force -Path $listDir | Out-Null
-
-foreach ($patchName in $patchNames) {
-    Write-Host "Packing patch: $patchName"
-
-    $sourceGameDir = Join-Path $rootDir "$patchName/RawAssets/Game"
-
-    $pakFile = Join-Path $distDir "Patch_Xpand_AntiAmend_${patchName}_100_P.pak"
-    $responseFile = Join-Path $listDir "${patchName}.txt"
-
-    $sourceRootFull = (Resolve-Path $sourceGameDir).Path
-
-    $lines = New-Object System.Collections.Generic.List[string]
-
-    Get-ChildItem -Path $sourceRootFull -Recurse -File | ForEach-Object {
-        $fileFullPath = $_.FullName
-
-        $relativePath = $fileFullPath.Substring($sourceRootFull.Length).TrimStart('\', '/')
-        $relativePath = $relativePath -replace '\\', '/'
-
-        $pakPath = "../../../Game/$relativePath"
-
-        $src = $fileFullPath -replace '\\', '/'
-        $line = "`"$src`" `"$pakPath`""
-
-        $lines.Add($line)
-    }
-
-    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-    [System.IO.File]::WriteAllLines($responseFile, $lines, $utf8NoBom)
-
-    if (Test-Path $pakFile) {
-        Remove-Item $pakFile -Force
-    }
-
-    & $UnrealPakPath $pakFile "-Create=$responseFile" -compress "-compressionformat=Oodle"
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "UnrealPak failed: $patchName"
-    }
-
-    Write-Host "Done: $pakFile"
-    Write-Host ""
-}
-
-Write-Host "All patches finished."
-```
-
-</details>
+两个旧版宿舍脚本可能影响其他宿舍功能。Garden Mayhem 活动立绘与个别头像仍需实机确认。详见[更新记录](../CHANGELOG.md)。
